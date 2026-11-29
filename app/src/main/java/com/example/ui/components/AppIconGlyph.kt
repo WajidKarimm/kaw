@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Casino
@@ -11,7 +12,6 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.SportsFootball
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Stars
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,7 +29,7 @@ fun AppIconGlyph(
         "football" -> Icons.Default.SportsFootball
         "crown" -> Icons.Default.Stars
         "landmark" -> Icons.Default.Apartment
-        "trending" -> Icons.Default.TrendingUp
+        "trending" -> Icons.AutoMirrored.Filled.TrendingUp
         "fire" -> Icons.Default.LocalFireDepartment
         "trophy" -> Icons.Default.EmojiEvents
         "soccer" -> Icons.Default.SportsSoccer

@@ -1,6 +1,6 @@
 {
   "name": "RefReels",
-  "description": "Betting referral reels feed to discover, copy, scan QR codes, and share sports betting bonuses and referral codes.",
+  "description": "Referral reels feed to discover, copy, scan QR codes, submit verified viral offers, and share the app across groups.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
