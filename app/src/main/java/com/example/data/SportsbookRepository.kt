@@ -28,12 +28,6 @@ class SportsbookRepository(private val context: Context) {
         RefReelsDatabase.getInstance(context).viralReelDao()
     }
 
-    private val _savedIds = MutableStateFlow<Set<String>>(emptySet())
-    val savedIds: StateFlow<Set<String>> = _savedIds.asStateFlow()
-
-    private val _customLinks = MutableStateFlow<Map<String, String>>(emptyMap())
-    val customLinks: StateFlow<Map<String, String>> = _customLinks.asStateFlow()
-
     private val _localVideoMap = MutableStateFlow<Map<String, String>>(emptyMap())
     val localVideoMap: StateFlow<Map<String, String>> = _localVideoMap.asStateFlow()
 
@@ -47,8 +41,6 @@ class SportsbookRepository(private val context: Context) {
         get() = viralReelDao.observeAllViralReels()
 
     init {
-        loadSaved()
-        loadCustomLinks()
         loadLocalVideos()
     }
 
@@ -89,23 +81,6 @@ class SportsbookRepository(private val context: Context) {
         )
     }
 
-    private fun loadSaved() {
-        val stored = prefs.getStringSet("saved_apps", emptySet()) ?: emptySet()
-        _savedIds.value = stored
-    }
-
-    private fun loadCustomLinks() {
-        val all = prefs.all
-        val map = mutableMapOf<String, String>()
-        for ((k, v) in all) {
-            if (k.startsWith("custom_ref_") && v is String) {
-                val id = k.removePrefix("custom_ref_")
-                map[id] = v
-            }
-        }
-        _customLinks.value = map
-    }
-
     private fun loadLocalVideos() {
         val all = prefs.all
         val map = mutableMapOf<String, String>()
@@ -137,47 +112,7 @@ class SportsbookRepository(private val context: Context) {
         _localVideoMap.value = _localVideoMap.value - submissionId
     }
 
-    fun toggleSave(appId: String): Boolean {
-        val current = _savedIds.value.toMutableSet()
-        val isSaved: Boolean
-        if (current.contains(appId)) {
-            current.remove(appId)
-            isSaved = false
-        } else {
-            current.add(appId)
-            isSaved = true
-        }
-        _savedIds.value = current
-        prefs.edit().putStringSet("saved_apps", current).apply()
-        return isSaved
-    }
-
-    fun setCustomLink(appId: String, linkOrCode: String) {
-        val current = _customLinks.value.toMutableMap()
-        if (linkOrCode.isBlank()) {
-            current.remove(appId)
-            prefs.edit().remove("custom_ref_$appId").apply()
-        } else {
-            val trimmed = linkOrCode.trim()
-            current[appId] = trimmed
-            prefs.edit().putString("custom_ref_$appId", trimmed).apply()
-        }
-        _customLinks.value = current
-    }
-
-    fun getEffectiveLink(app: SportsbookApp): String {
-        val custom = _customLinks.value[app.id]
-        if (!custom.isNullOrBlank()) {
-            return if (custom.startsWith("http://") || custom.startsWith("https://")) {
-                custom
-            } else {
-                val base = app.defaultRef.trimEnd('/')
-                val separator = if (base.contains("?")) "&" else "?"
-                "$base${separator}ref=$custom"
-            }
-        }
-        return app.defaultRef
-    }
+    fun getEffectiveLink(app: SportsbookApp): String = app.defaultRef
 
     suspend fun isTransactionIdUsed(tid: String): Boolean {
         return viralReelDao.countByTransactionId(tid.trim()) > 0

@@ -64,13 +64,11 @@ import com.example.ui.PlatformActions
 import com.example.ui.RefReelsViewModel
 import com.example.ui.SheetType
 import com.example.ui.components.AuthScreen
-import com.example.ui.components.CustomCodeDialog
 import com.example.ui.components.QrCodeDialog
 import com.example.ui.components.ReelItemView
 import com.example.ui.components.RefReelsBottomNav
 import com.example.ui.components.RefReelsToast
 import com.example.ui.components.RefReelsTopBar
-import com.example.ui.components.SavedSheet
 import com.example.ui.components.SearchSheet
 import com.example.ui.components.ShareAppDialog
 import com.example.ui.components.ViralUploadSheet
@@ -156,13 +154,6 @@ fun AppContent(auth: FirebaseAuth = Firebase.auth) {
             val authorName = user.displayName?.takeIf { it.isNotBlank() }
                 ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
                 ?: "Creator"
-            val initialSheet = if (openViralAfterSignIn) SheetType.VIRAL else SheetType.NONE
-            LaunchedEffect(user.uid) {
-                if (openViralAfterSignIn) {
-                    openViralAfterSignIn = false
-                }
-            }
-
             val viewModel: RefReelsViewModel = viewModel(
                 key = user.uid,
                 factory = viewModelFactory {
@@ -179,11 +170,18 @@ fun AppContent(auth: FirebaseAuth = Firebase.auth) {
                             currentUserId = user.uid,
                             authorName = authorName,
                             isAdmin = isAdmin,
-                            initialSheet = initialSheet
+                            initialSheet = SheetType.NONE
                         )
                     }
                 }
             )
+
+            LaunchedEffect(user.uid, openViralAfterSignIn) {
+                if (openViralAfterSignIn) {
+                    viewModel.openSheet(SheetType.VIRAL)
+                    openViralAfterSignIn = false
+                }
+            }
 
             RefReelsApp(
                 viewModel = viewModel,
@@ -205,15 +203,11 @@ fun DirectBrowseApp(
     onViralSignInSuccess: () -> Unit
 ) {
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
-    val savedIds by viewModel.savedIds.collectAsStateWithLifecycle()
-    val customLinks by viewModel.customLinks.collectAsStateWithLifecycle()
     val activeSheet by viewModel.activeSheet.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedTag by viewModel.selectedTag.collectAsStateWithLifecycle()
     val filteredApps by viewModel.filteredApps.collectAsStateWithLifecycle()
-    val savedApps by viewModel.savedApps.collectAsStateWithLifecycle()
     val qrApp by viewModel.qrDialogApp.collectAsStateWithLifecycle()
-    val editApp by viewModel.editDialogApp.collectAsStateWithLifecycle()
     val showShareAppDialog by viewModel.showShareAppDialog.collectAsStateWithLifecycle()
     val appShareUrl by viewModel.appShareUrl.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
@@ -221,15 +215,11 @@ fun DirectBrowseApp(
 
     RefReelsFeedScaffold(
         allApps = allApps,
-        savedIds = savedIds,
-        customLinks = customLinks,
         activeSheet = activeSheet,
         searchQuery = searchQuery,
         selectedTag = selectedTag,
         filteredApps = filteredApps,
-        savedApps = savedApps,
         qrApp = qrApp,
-        editApp = editApp,
         isShareAppDialogOpen = showShareAppDialog,
         toastMessage = toastMessage,
         targetScrollIndex = targetScrollIndex,
@@ -246,14 +236,10 @@ fun DirectBrowseApp(
         onJumpToApp = viewModel::jumpToApp,
         onCopy = viewModel::copyLink,
         onShare = viewModel::shareLink,
-        onToggleSave = viewModel::toggleSave,
         onOpenQr = viewModel::openQrDialog,
         onCloseQr = viewModel::closeQrDialog,
-        onOpenEdit = viewModel::openEditDialog,
-        onCloseEdit = viewModel::closeEditDialog,
         onOpenShareApp = viewModel::openShareAppDialog,
         onCloseShareApp = viewModel::closeShareAppDialog,
-        onSaveCustomLink = viewModel::saveCustomLink,
         shareAppDialogContent = {
             ShareAppDialog(
                 appDownloadUrl = appShareUrl,
@@ -285,16 +271,13 @@ fun RefReelsApp(
     val easypaisaConfigState by viewModel.easypaisaConfigState.collectAsStateWithLifecycle()
     val mySubmissionsState by viewModel.mySubmissionsState.collectAsStateWithLifecycle()
     val adminQueueState by viewModel.adminQueueState.collectAsStateWithLifecycle()
+    val leaderboardState by viewModel.leaderboardState.collectAsStateWithLifecycle()
     val viralUiState by viewModel.viralUiState.collectAsStateWithLifecycle()
-    val savedIds by viewModel.savedIds.collectAsStateWithLifecycle()
-    val customLinks by viewModel.customLinks.collectAsStateWithLifecycle()
     val activeSheet by viewModel.activeSheet.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedTag by viewModel.selectedTag.collectAsStateWithLifecycle()
     val filteredApps by viewModel.filteredApps.collectAsStateWithLifecycle()
-    val savedApps by viewModel.savedApps.collectAsStateWithLifecycle()
     val qrApp by viewModel.qrDialogApp.collectAsStateWithLifecycle()
-    val editApp by viewModel.editDialogApp.collectAsStateWithLifecycle()
     val showShareAppDialog by viewModel.showShareAppDialog.collectAsStateWithLifecycle()
     val appShareUrl by viewModel.appShareUrl.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
@@ -302,15 +285,11 @@ fun RefReelsApp(
 
     RefReelsFeedScaffold(
         allApps = allApps,
-        savedIds = savedIds,
-        customLinks = customLinks,
         activeSheet = activeSheet,
         searchQuery = searchQuery,
         selectedTag = selectedTag,
         filteredApps = filteredApps,
-        savedApps = savedApps,
         qrApp = qrApp,
-        editApp = editApp,
         isShareAppDialogOpen = showShareAppDialog,
         toastMessage = toastMessage,
         targetScrollIndex = targetScrollIndex,
@@ -327,14 +306,10 @@ fun RefReelsApp(
         onJumpToApp = viewModel::jumpToApp,
         onCopy = viewModel::copyLink,
         onShare = viewModel::shareLink,
-        onToggleSave = viewModel::toggleSave,
         onOpenQr = viewModel::openQrDialog,
         onCloseQr = viewModel::closeQrDialog,
-        onOpenEdit = viewModel::openEditDialog,
-        onCloseEdit = viewModel::closeEditDialog,
         onOpenShareApp = viewModel::openShareAppDialog,
         onCloseShareApp = viewModel::closeShareAppDialog,
-        onSaveCustomLink = viewModel::saveCustomLink,
         shareAppDialogContent = {
             ShareAppDialog(
                 appDownloadUrl = appShareUrl,
@@ -354,13 +329,14 @@ fun RefReelsApp(
                 easypaisaConfigState = easypaisaConfigState,
                 mySubmissionsState = mySubmissionsState,
                 adminQueueState = adminQueueState,
+                leaderboardState = leaderboardState,
                 onUpdateState = { viewModel.updateViralField(it) },
                 onSaveMerchantConfig = { title, number, onSaved ->
                     viewModel.saveEasypaisaMerchantAccount(title, number, onSaved)
                 },
                 onCopyMerchantNumber = { viewModel.copyMerchantNumber() },
                 onOpenEasypaisa = { viewModel.openEasypaisaApp() },
-                onVerifyDeposit = { viewModel.verifyEasypaisaDepositAndUnlock() },
+                onContinueAfterPaymentDetails = { viewModel.continueAfterPaymentDetails() },
                 onPublishViralReel = { viewModel.publishViralReel() },
                 onBackToDepositStep = { viewModel.goBackToDepositStep() },
                 onApproveSubmission = { id -> viewModel.approveSubmission(id) },
@@ -376,15 +352,11 @@ fun RefReelsApp(
 @Composable
 private fun RefReelsFeedScaffold(
     allApps: List<SportsbookApp>,
-    savedIds: Set<String>,
-    customLinks: Map<String, String>,
     activeSheet: SheetType,
     searchQuery: String,
     selectedTag: String,
     filteredApps: List<SportsbookApp>,
-    savedApps: List<SportsbookApp>,
     qrApp: SportsbookApp?,
-    editApp: SportsbookApp?,
     isShareAppDialogOpen: Boolean,
     toastMessage: String?,
     targetScrollIndex: Int?,
@@ -401,14 +373,10 @@ private fun RefReelsFeedScaffold(
     onJumpToApp: (SportsbookApp) -> Unit,
     onCopy: (SportsbookApp) -> Unit,
     onShare: (SportsbookApp) -> Unit,
-    onToggleSave: (SportsbookApp) -> Unit,
     onOpenQr: (SportsbookApp) -> Unit,
     onCloseQr: () -> Unit,
-    onOpenEdit: (SportsbookApp) -> Unit,
-    onCloseEdit: () -> Unit,
     onOpenShareApp: () -> Unit,
     onCloseShareApp: () -> Unit,
-    onSaveCustomLink: (SportsbookApp, String) -> Unit,
     shareAppDialogContent: @Composable () -> Unit,
     viralSheetContent: @Composable () -> Unit
 ) {
@@ -417,13 +385,11 @@ private fun RefReelsFeedScaffold(
         pageCount = { allApps.size }
     )
 
-    BackHandler(enabled = activeSheet != SheetType.NONE || qrApp != null || editApp != null || isShareAppDialogOpen) {
+    BackHandler(enabled = activeSheet != SheetType.NONE || qrApp != null || isShareAppDialogOpen) {
         if (isShareAppDialogOpen) {
             onCloseShareApp()
         } else if (qrApp != null) {
             onCloseQr()
-        } else if (editApp != null) {
-            onCloseEdit()
         } else if (activeSheet != SheetType.NONE) {
             onCloseSheet()
         }
@@ -487,26 +453,19 @@ private fun RefReelsFeedScaffold(
                 key = { allApps[it].id }
             ) { page ->
                 val app = allApps[page]
-                val isSaved = savedIds.contains(app.id)
                 val effectiveLink = getEffectiveLink(app)
-                val hasCustom = customLinks.containsKey(app.id)
                 val isVideoActive = page == pagerState.currentPage &&
                     activeSheet == SheetType.NONE &&
                     qrApp == null &&
-                    editApp == null &&
                     !isShareAppDialogOpen
 
                 ReelItemView(
                     app = app,
-                    isSaved = isSaved,
                     effectiveLink = effectiveLink,
-                    hasCustomLink = hasCustom,
                     isVideoActive = isVideoActive,
                     onCopy = { onCopy(app) },
                     onQr = { onOpenQr(app) },
-                    onShare = { onShare(app) },
-                    onToggleSave = { onToggleSave(app) },
-                    onEditCode = { onOpenEdit(app) }
+                    onShare = { onShare(app) }
                 )
             }
         }
@@ -562,13 +521,11 @@ private fun RefReelsFeedScaffold(
 
         RefReelsBottomNav(
             activeSheet = activeSheet,
-            savedCount = savedIds.size,
             onNavClick = { nav ->
                 when (nav) {
                     "reels" -> onCloseSheet()
                     "search" -> onOpenSheet(SheetType.SEARCH)
                     "viral" -> onOpenSheet(SheetType.VIRAL)
-                    "saved" -> onOpenSheet(SheetType.SAVED)
                     "qr" -> {
                         val currentApp = allApps.getOrNull(pagerState.currentPage) ?: allApps.firstOrNull()
                         currentApp?.let { onOpenQr(it) }
@@ -591,23 +548,6 @@ private fun RefReelsFeedScaffold(
                 results = filteredApps,
                 getEffectiveLink = getEffectiveLink,
                 onSelectApp = onJumpToApp,
-                onClose = onCloseSheet
-            )
-        }
-
-        AnimatedVisibility(
-            visible = activeSheet == SheetType.SAVED,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { -it })
-        ) {
-            SavedSheet(
-                savedApps = savedApps,
-                getEffectiveLink = getEffectiveLink,
-                onSelectApp = onJumpToApp,
-                onCopy = onCopy,
-                onQr = onOpenQr,
-                onShare = onShare,
-                onRemove = onToggleSave,
                 onClose = onCloseSheet
             )
         }
@@ -636,16 +576,6 @@ private fun RefReelsFeedScaffold(
                 onDismiss = onCloseQr,
                 onCopy = { onCopy(app) },
                 onShare = { onShare(app) }
-            )
-        }
-
-        editApp?.let { app ->
-            val currentCustom = customLinks[app.id] ?: ""
-            CustomCodeDialog(
-                app = app,
-                currentCustomValue = currentCustom,
-                onDismiss = onCloseEdit,
-                onSave = { newCode -> onSaveCustomLink(app, newCode) }
             )
         }
 

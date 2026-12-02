@@ -30,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +74,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Co
 import com.google.firebase.Firebase
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -337,6 +339,50 @@ fun AuthScreen(
                 onClick = {
                     errorMessage = null
                     isLoading = true
+                    scope.launch {
+                        try {
+                            Firebase.auth.signInAnonymously().await()
+                            isLoading = false
+                            onAuthSuccess()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            isLoading = false
+                            errorMessage = e.localizedMessage
+                                ?: "Could not start guest access. Enable Anonymous sign-in in Firebase Authentication."
+                        }
+                    }
+                },
+                enabled = !isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("continue_as_guest_button"),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GoldPrimary,
+                    contentColor = Color(0xFF0A0F16)
+                )
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = Color(0xFF0A0F16),
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.5.dp
+                    )
+                } else {
+                    Text(
+                        text = "Continue without an account",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            TextButton(
+                onClick = {
+                    errorMessage = null
+                    isLoading = true
                     onGoogleSignInClicked(
                         context = context,
                         credentialManager = credentialManager,
@@ -355,29 +401,13 @@ fun AuthScreen(
                     )
                 },
                 enabled = !isLoading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("google_sign_in_button"),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldPrimary,
-                    contentColor = Color(0xFF0A0F16)
-                )
+                modifier = Modifier.testTag("google_sign_in_button")
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        color = Color(0xFF0A0F16),
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.5.dp
-                    )
-                } else {
-                    Text(
-                        text = "Sign in with Google",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
+                Text(
+                    text = "Admin? Sign in with Google",
+                    color = GoldPrimary,
+                    fontSize = 13.sp
+                )
             }
         }
     }

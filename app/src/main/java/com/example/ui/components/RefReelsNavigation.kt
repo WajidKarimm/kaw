@@ -25,15 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -252,7 +249,6 @@ fun RefReelsTopBar(
 @Composable
 fun RefReelsBottomNav(
     activeSheet: SheetType,
-    savedCount: Int,
     onNavClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -305,15 +301,6 @@ fun RefReelsBottomNav(
                 onClick = { onNavClick("qr") },
                 testTag = "nav_qr"
             )
-
-            NavItem(
-                icon = Icons.Default.Bookmark,
-                label = "Saved",
-                isSelected = activeSheet == SheetType.SAVED,
-                badgeCount = savedCount,
-                onClick = { onNavClick("saved") },
-                testTag = "nav_saved"
-            )
         }
     }
 }
@@ -325,7 +312,6 @@ fun NavItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    badgeCount: Int = 0,
     highlightIconTint: Color? = null,
     testTag: String = ""
 ) {
@@ -341,36 +327,12 @@ fun NavItem(
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (badgeCount > 0) {
-            BadgedBox(
-                badge = {
-                    Badge(
-                        containerColor = GoldPrimary,
-                        contentColor = Color(0xFF0A0F16)
-                    ) {
-                        Text(
-                            text = if (badgeCount > 99) "99+" else "$badgeCount",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = iconTint,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = iconTint,
+            modifier = Modifier.size(24.dp)
+        )
 
         Spacer(modifier = Modifier.height(2.dp))
 

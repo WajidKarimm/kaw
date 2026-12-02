@@ -1,10 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,11 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
@@ -71,15 +63,11 @@ import com.example.ui.theme.TextPrimary
 @Composable
 fun ReelItemView(
     app: SportsbookApp,
-    isSaved: Boolean,
     effectiveLink: String,
-    hasCustomLink: Boolean,
     isVideoActive: Boolean = false,
     onCopy: () -> Unit,
     onQr: () -> Unit,
     onShare: () -> Unit,
-    onToggleSave: () -> Unit,
-    onEditCode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accentColor = Color(app.accentColor)
@@ -87,17 +75,6 @@ fun ReelItemView(
     val gradEnd = Color(app.gradientEnd)
     val hasVideo = app.videoPath.isNotBlank()
     var isMuted by remember(app.id) { mutableStateOf(false) }
-
-    val bookmarkBgColor by animateColorAsState(
-        targetValue = if (isSaved) GoldPrimary else ActionGlassBg,
-        animationSpec = tween(250),
-        label = "bookmark_bg"
-    )
-    val bookmarkIconColor by animateColorAsState(
-        targetValue = if (isSaved) Color(0xFF0A0F16) else TextPrimary,
-        animationSpec = tween(250),
-        label = "bookmark_icon"
-    )
 
     Box(
         modifier = modifier
@@ -283,29 +260,6 @@ fun ReelItemView(
                     )
                 }
             }
-
-            // Custom code badge if user personalized
-            AnimatedVisibility(
-                visible = hasCustomLink,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0x3338BDF8))
-                        .border(1.dp, Color(0x6638BDF8), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "✨ Your Custom Code Active",
-                        color = Color(0xFF38BDF8),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
         }
 
         // Right Action Rail (Vertical Buttons)
@@ -379,39 +333,6 @@ fun ReelItemView(
                 label = "Share",
                 onClick = onShare,
                 testTag = "action_share_${app.id}"
-            )
-
-            // Bookmark / Save Button
-            ActionRailButton(
-                icon = {
-                    Icon(
-                        imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                        contentDescription = if (isSaved) "Saved" else "Save app",
-                        modifier = Modifier.size(21.dp),
-                        tint = bookmarkIconColor
-                    )
-                },
-                label = if (isSaved) "Saved" else "Save",
-                onClick = onToggleSave,
-                customBg = bookmarkBgColor,
-                borderColor = if (isSaved) GoldPrimary else LineLight,
-                testTag = "action_save_${app.id}"
-            )
-
-            // My Code / Customize Button
-            ActionRailButton(
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Customize referral code",
-                        tint = if (hasCustomLink) Color(0xFF38BDF8) else TextPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                label = "My Code",
-                onClick = onEditCode,
-                borderColor = if (hasCustomLink) Color(0x8838BDF8) else LineLight,
-                testTag = "action_edit_${app.id}"
             )
         }
 

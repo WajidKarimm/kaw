@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayCircleOutline
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
@@ -92,11 +91,12 @@ fun ViralUploadSheet(
     easypaisaConfigState: UiState<AppConfigDoc?>,
     mySubmissionsState: UiState<List<ViralSubmissionDoc>>,
     adminQueueState: UiState<List<AdminModerationItem>>,
+    leaderboardState: UiState<List<ViralSubmissionDoc>>,
     onUpdateState: ((ViralSubmissionUiState) -> ViralSubmissionUiState) -> Unit,
     onSaveMerchantConfig: (String, String, () -> Unit) -> Unit,
     onCopyMerchantNumber: () -> Unit,
     onOpenEasypaisa: () -> Unit,
-    onVerifyDeposit: () -> Unit,
+    onContinueAfterPaymentDetails: () -> Unit,
     onPublishViralReel: () -> Unit,
     onBackToDepositStep: () -> Unit,
     onApproveSubmission: (String) -> Unit,
@@ -124,14 +124,6 @@ fun ViralUploadSheet(
     ) { uri ->
         if (uri != null) {
             onUpdateState { it.copy(pickedVideoUri = uri) }
-        }
-    }
-
-    val receiptPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            onUpdateState { it.copy(receiptUri = uri) }
         }
     }
 
@@ -219,7 +211,7 @@ fun ViralUploadSheet(
                 stepNumber = 1,
                 label = "100 PKR Easypaisa",
                 isActive = uiState.step == 1,
-                isCompleted = uiState.isDepositVerified,
+                isCompleted = uiState.paymentDetailsEntered,
                 modifier = Modifier.weight(1f)
             )
             StepPill(
@@ -227,7 +219,7 @@ fun ViralUploadSheet(
                 label = "Video & Link",
                 isActive = uiState.step == 2,
                 isCompleted = false,
-                isLocked = !uiState.isDepositVerified,
+                isLocked = !uiState.paymentDetailsEntered,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -351,14 +343,24 @@ fun ViralUploadSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            tint = TextDim,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Verified Easypaisa Merchant",
+                                            color = TextDim,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = merchantConfig.accountTitle,
-                                        color = TextPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = merchantConfig.accountNumber,
+                                        text = maskAccountNumber(merchantConfig.accountNumber),
                                         color = GoldPrimary,
                                         fontSize = 14.sp,
                                         fontFamily = FontFamily.Monospace,
@@ -509,10 +511,13 @@ fun ViralUploadSheet(
                     onReject = onRejectSubmission
                 )
                 Spacer(modifier = Modifier.height(16.dp))
+
+                LeaderboardSection(leaderboardState = leaderboardState)
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             // STEP 1 OR STEP 2
-            if (uiState.step == 1 || !uiState.isDepositVerified) {
+            if (uiState.step == 1 || !uiState.paymentDetailsEntered) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -587,42 +592,10 @@ fun ViralUploadSheet(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    OutlinedButton(
-                        onClick = {
-                            receiptPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("viral_pick_receipt_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, LineBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ReceiptLong,
-                            contentDescription = "Attach Easypaisa receipt",
-                            tint = if (uiState.receiptUri != null) AccentGreen else TextDim,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (uiState.receiptUri != null) {
-                                "Receipt Screenshot Attached"
-                            } else {
-                                "Attach Receipt Screenshot (Optional)"
-                            },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Button(
-                        onClick = onVerifyDeposit,
+                        onClick = onContinueAfterPaymentDetails,
                         enabled = !uiState.isSubmitting,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -665,7 +638,7 @@ fun ViralUploadSheet(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "100 PKR TID ${uiState.transactionId.trim().uppercase()}",
+                                text = "Payment details entered · TID ${uiState.transactionId.trim().uppercase()}",
                                 color = AccentGreen,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
@@ -1025,6 +998,123 @@ private fun AdminQueueSection(
 }
 
 @Composable
+private fun LeaderboardSection(
+    leaderboardState: UiState<List<ViralSubmissionDoc>>
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(PanelDark)
+            .border(1.dp, GoldPrimary.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(14.dp)
+            .testTag("leaderboard_section")
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                contentDescription = null,
+                tint = GoldPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "MOST VIRAL LINKS",
+                color = GoldPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.8.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        when (leaderboardState) {
+            is UiState.Loading -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        color = GoldPrimary,
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Loading leaderboard...", color = TextDim, fontSize = 12.sp)
+                }
+            }
+            is UiState.Error -> {
+                Text(
+                    text = leaderboardState.message,
+                    color = DangerRed,
+                    fontSize = 12.sp
+                )
+            }
+            is UiState.Success -> {
+                val ranked = leaderboardState.data
+                if (ranked.isEmpty()) {
+                    Text(
+                        text = "No live links yet — the leaderboard fills up once reels get approved and clicked.",
+                        color = TextDim,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ranked.forEachIndexed { index, item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SurfaceCard)
+                                    .border(1.dp, LineBorder, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "#${index + 1}",
+                                    color = if (index < 3) GoldPrimary else TextMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.width(28.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${item.title} · ${item.authorName}",
+                                        color = TextPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = item.referralLink,
+                                        color = TextMuted,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "${item.viralShares}",
+                                    color = AccentGreen,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = " clicks",
+                                    color = TextDim,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MySubmissionsSection(
     mySubmissionsState: UiState<List<ViralSubmissionDoc>>,
     onJumpToSubmission: (ViralSubmissionDoc) -> Unit,
@@ -1213,6 +1303,15 @@ private fun StepPill(
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+private fun maskAccountNumber(number: String): String {
+    val clean = number.trim()
+    if (clean.length <= 6) return clean
+    val visibleStart = clean.take(4)
+    val visibleEnd = clean.takeLast(2)
+    val masked = "•".repeat(clean.length - visibleStart.length - visibleEnd.length)
+    return "$visibleStart$masked$visibleEnd"
 }
 
 @Composable

@@ -34,7 +34,7 @@ class FirestoreViralRepository(
 
     private fun requireUserId(): String {
         return auth.currentUser?.uid
-            ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
+            ?: throw IllegalStateException("A Firebase session is required before accessing Firestore.")
     }
 
     fun isCurrentUserAdmin(): Boolean {

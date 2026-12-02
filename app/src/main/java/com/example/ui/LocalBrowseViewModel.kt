@@ -26,8 +26,6 @@ class LocalBrowseViewModel(
     private val baseApps: List<SportsbookApp> = localRepo.getInitialApps()
 
     val allApps: StateFlow<List<SportsbookApp>> = MutableStateFlow(baseApps).asStateFlow()
-    val savedIds: StateFlow<Set<String>> = localRepo.savedIds
-    val customLinks: StateFlow<Map<String, String>> = localRepo.customLinks
 
     val appShareUrl: StateFlow<String> = localRepo.localAppShareUrl
         .map { saved -> saved.ifBlank { localRepo.defaultAppShareUrl() } }
@@ -51,9 +49,6 @@ class LocalBrowseViewModel(
 
     private val _qrDialogApp = MutableStateFlow<SportsbookApp?>(null)
     val qrDialogApp: StateFlow<SportsbookApp?> = _qrDialogApp.asStateFlow()
-
-    private val _editDialogApp = MutableStateFlow<SportsbookApp?>(null)
-    val editDialogApp: StateFlow<SportsbookApp?> = _editDialogApp.asStateFlow()
 
     private val _showShareAppDialog = MutableStateFlow(false)
     val showShareAppDialog: StateFlow<Boolean> = _showShareAppDialog.asStateFlow()
@@ -89,13 +84,6 @@ class LocalBrowseViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), baseApps)
 
-    val savedApps: StateFlow<List<SportsbookApp>> = combine(
-        savedIds,
-        allApps
-    ) { ids, list ->
-        list.filter { ids.contains(it.id) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
     fun updateCurrentIndex(index: Int) {
         if (index in allApps.value.indices) {
             _currentReelIndex.value = index
@@ -124,14 +112,6 @@ class LocalBrowseViewModel(
 
     fun closeQrDialog() {
         _qrDialogApp.value = null
-    }
-
-    fun openEditDialog(app: SportsbookApp) {
-        _editDialogApp.value = app
-    }
-
-    fun closeEditDialog() {
-        _editDialogApp.value = null
     }
 
     fun openShareAppDialog() {
@@ -200,25 +180,6 @@ class LocalBrowseViewModel(
             chooserTitle = "Share ${app.name} Referral",
             shareBody = "Join ${app.name} with this referral link (${app.payout}):\n$link"
         )
-    }
-
-    fun toggleSave(app: SportsbookApp) {
-        val isSaved = localRepo.toggleSave(app.id)
-        if (isSaved) {
-            showToast("${app.name} saved to bookmarks")
-        } else {
-            showToast("${app.name} removed from bookmarks")
-        }
-    }
-
-    fun saveCustomLink(app: SportsbookApp, linkOrCode: String) {
-        localRepo.setCustomLink(app.id, linkOrCode)
-        closeEditDialog()
-        if (linkOrCode.isBlank()) {
-            showToast("Reset ${app.name} to official page")
-        } else {
-            showToast("Personal referral updated for ${app.name}")
-        }
     }
 
     fun jumpToApp(app: SportsbookApp) {

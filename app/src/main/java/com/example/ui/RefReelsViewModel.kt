@@ -30,16 +30,14 @@ import kotlinx.coroutines.launch
 enum class SheetType {
     NONE,
     SEARCH,
-    SAVED,
     VIRAL
 }
 
 data class ViralSubmissionUiState(
     val step: Int = 1,
-    val isDepositVerified: Boolean = false,
+    val paymentDetailsEntered: Boolean = false,
     val senderPhone: String = "",
     val transactionId: String = "",
-    val receiptUri: Uri? = null,
     val title: String = "",
     val referralLink: String = "",
     val promoCode: String = "",
@@ -98,6 +96,11 @@ class RefReelsViewModel(
         firestoreRepo.observeMySubmissions(currentUserId)
             .asUiState("Failed to load your submissions")
 
+    val leaderboardState: StateFlow<UiState<List<ViralSubmissionDoc>>> =
+        firestoreRepo.observeApprovedSubmissions()
+            .map { submissions -> submissions.sortedByDescending { it.viralShares }.take(20) }
+            .asUiState("Failed to load leaderboard")
+
     val adminQueueState: StateFlow<UiState<List<AdminModerationItem>>> =
         if (isAdmin) {
             combine(
@@ -127,8 +130,6 @@ class RefReelsViewModel(
         } + baseApps
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), baseApps)
 
-    val savedIds: StateFlow<Set<String>> = localRepo.savedIds
-    val customLinks: StateFlow<Map<String, String>> = localRepo.customLinks
 
     private val _viralUiState = MutableStateFlow(ViralSubmissionUiState())
     val viralUiState: StateFlow<ViralSubmissionUiState> = _viralUiState.asStateFlow()
@@ -147,9 +148,6 @@ class RefReelsViewModel(
 
     private val _qrDialogApp = MutableStateFlow<SportsbookApp?>(null)
     val qrDialogApp: StateFlow<SportsbookApp?> = _qrDialogApp.asStateFlow()
-
-    private val _editDialogApp = MutableStateFlow<SportsbookApp?>(null)
-    val editDialogApp: StateFlow<SportsbookApp?> = _editDialogApp.asStateFlow()
 
     private val _showShareAppDialog = MutableStateFlow(false)
     val showShareAppDialog: StateFlow<Boolean> = _showShareAppDialog.asStateFlow()
@@ -184,13 +182,6 @@ class RefReelsViewModel(
             matchesQuery && matchesTag
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), baseApps)
-
-    val savedApps: StateFlow<List<SportsbookApp>> = combine(
-        savedIds,
-        allApps
-    ) { ids, list ->
-        list.filter { ids.contains(it.id) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     private fun <T> Flow<T>.asUiState(fallbackMessage: String): StateFlow<UiState<T>> {
         return map<T, UiState<T>> { UiState.Success(it) }
@@ -238,14 +229,6 @@ class RefReelsViewModel(
 
     fun closeQrDialog() {
         _qrDialogApp.value = null
-    }
-
-    fun openEditDialog(app: SportsbookApp) {
-        _editDialogApp.value = app
-    }
-
-    fun closeEditDialog() {
-        _editDialogApp.value = null
     }
 
     fun openShareAppDialog() {
@@ -346,25 +329,6 @@ class RefReelsViewModel(
         )
     }
 
-    fun toggleSave(app: SportsbookApp) {
-        val isSaved = localRepo.toggleSave(app.id)
-        if (isSaved) {
-            showToast("${app.name} saved to bookmarks")
-        } else {
-            showToast("${app.name} removed from bookmarks")
-        }
-    }
-
-    fun saveCustomLink(app: SportsbookApp, linkOrCode: String) {
-        localRepo.setCustomLink(app.id, linkOrCode)
-        closeEditDialog()
-        if (linkOrCode.isBlank()) {
-            showToast("Reset ${app.name} to official page")
-        } else {
-            showToast("Personal referral updated for ${app.name}")
-        }
-    }
-
     fun jumpToApp(app: SportsbookApp) {
         val idx = allApps.value.indexOfFirst { it.id == app.id }
         if (idx >= 0) {
@@ -445,7 +409,7 @@ class RefReelsViewModel(
         }
     }
 
-    fun verifyEasypaisaDepositAndUnlock() {
+    fun continueAfterPaymentDetails() {
         val state = _viralUiState.value
         val merchant = (easypaisaConfigState.value as? UiState.Success)?.data
         if (merchant == null || !merchant.isConfigured) {
@@ -476,19 +440,19 @@ class RefReelsViewModel(
 
         _viralUiState.update {
             it.copy(
-                isDepositVerified = true,
+                paymentDetailsEntered = true,
                 step = 2,
                 errorMessage = null
             )
         }
-        showToast("Deposit details ready! Now add your referral link & video.")
+        showToast("Payment details entered. Admin will verify payment after you submit.")
     }
 
     fun publishViralReel() {
         val state = _viralUiState.value
-        if (!state.isDepositVerified) {
+        if (!state.paymentDetailsEntered) {
             _viralUiState.update {
-                it.copy(step = 1, errorMessage = "Enter your 100 PKR Easypaisa deposit details first.")
+                it.copy(step = 1, errorMessage = "Enter your Easypaisa payment details first.")
             }
             return
         }
@@ -565,9 +529,10 @@ class RefReelsViewModel(
                         .filterIsInstance<FirebaseFirestoreException>()
                         .firstOrNull()
                     val friendlyMessage = when (firestoreEx?.code) {
-                        FirebaseFirestoreException.Code.ALREADY_EXISTS,
+                        FirebaseFirestoreException.Code.ALREADY_EXISTS ->
+                            "This submission already exists. Please try again."
                         FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                            "This Easypaisa Transaction ID was already used or could not be verified. Send a fresh 100 PKR deposit and use a new TID."
+                            "Firebase rejected the submission. Check that Firestore rules are deployed, your session is active, and this Easypaisa TID has not already been used."
                         else -> error.localizedMessage ?: "Failed to submit viral offer."
                     }
                     _viralUiState.update {

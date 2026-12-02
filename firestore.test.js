@@ -46,6 +46,10 @@ function bobContext() {
   });
 }
 
+function guestContext() {
+  return testEnv.authenticatedContext("guest_uid_123");
+}
+
 async function submitViralBatch(db, uid, subId, tid, phone = "03001234567") {
   const now = new Date(Date.now() - 1000);
   const batch = db.batch();
@@ -221,6 +225,13 @@ test("User atomic batch submission succeeds and enforces TID uniqueness & no sel
       createdAt: now,
       updatedAt: now,
     })
+  );
+});
+
+test("Anonymous users can submit a paid reel for admin review", async () => {
+  const guestDb = guestContext().firestore();
+  await assertSucceeds(
+    submitViralBatch(guestDb, "guest_uid_123", "guest_sub_1", "EP11223344")
   );
 });
 
